@@ -83,6 +83,7 @@ show(io::IO, P::JacobiWeight) = summary(io, P)
 summary(io::IO, w::JacobiWeight) = print(io, "(1-x)^$(w.a) * (1+x)^$(w.b) on -1..1")
 
 sum(P::JacobiWeight) = jacobimoment(P.a, P.b)
+_all(::typeof(isone), w::JacobiWeight, ::Colon) = iszero(w.a) && iszero(w.b)
 
 hasboundedendpoints(w::AbstractJacobiWeight) = w.a ≥ 0 && w.b ≥ 0
 

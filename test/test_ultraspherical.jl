@@ -10,6 +10,11 @@ using ClassicalOrthogonalPolynomials: grammatrix
         @test AbstractQuasiArray{Float32}(U) ≡ AbstractQuasiMatrix{Float32}(U) ≡ Ultraspherical{Float32}(1)
         @test AbstractQuasiArray{Float32}(w) ≡ AbstractQuasiVector{Float32}(w) ≡ UltrasphericalWeight{Float32}(1)
     end
+    @testset "UltrasphericalWeight" begin
+        @test all(isone, UltrasphericalWeight(1/2))
+        @test !all(isone, UltrasphericalWeight(1))
+        @test !all(isone, UltrasphericalWeight(0))
+    end
     @testset "Transforms" begin
         U = Ultraspherical(1)
         x = axes(U,1)

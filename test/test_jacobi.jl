@@ -20,6 +20,11 @@ import ClassicalOrthogonalPolynomials: recurrencecoefficients, basis, MulQuasiMa
         @test 1 .+ x == JacobiWeight(0,1)
         @test 1 .- x == JacobiWeight(1,0)
         @test x .- 1 ≠ JacobiWeight(1,0)
+
+        @test all(isone, JacobiWeight(0,0))
+        @test !all(isone, w)
+        @test !all(isone, JacobiWeight(0,1))
+        @test !all(isone, JacobiWeight(1,0))
     end
 
     @testset "basics" begin

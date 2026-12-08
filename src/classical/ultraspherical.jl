@@ -27,6 +27,7 @@ function getindex(w::UltrasphericalWeight, x::Number)
 end
 
 sum(w::UltrasphericalWeight{T}) where T = sqrt(convert(T,π))*exp(loggamma(one(T)/2 + w.λ)-loggamma(1+w.λ))
+_all(::typeof(isone), w::UltrasphericalWeight, ::Colon) = isone(2w.λ)
 
 hasboundedendpoints(w::UltrasphericalWeight) = 2w.λ ≥ 1
 
