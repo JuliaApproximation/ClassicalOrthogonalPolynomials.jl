@@ -12,6 +12,7 @@ import QuasiArrays: MulQuasiArray
         @test sqrt.(w) isa LegendreWeight
         @test w .* w isa LegendreWeight
         @test w[0.1] ≡ 1.0
+        @test all(isone, w)
     end
 
     @testset "basics" begin

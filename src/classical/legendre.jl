@@ -49,6 +49,7 @@ end
 getproperty(w::LegendreWeight{T}, ::Symbol) where T = zero(T)
 
 sum(::LegendreWeight{T}) where T = 2one(T)
+_all(::typeof(isone), ::LegendreWeight, ::Colon) = true
 
 
 
