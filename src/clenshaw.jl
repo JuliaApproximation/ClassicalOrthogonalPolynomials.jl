@@ -74,7 +74,9 @@ function Base.unsafe_getindex(P::OrthogonalPolynomial, x::Number, n::Number)
 end
 
 getindex(P::OrthogonalPolynomial, x::Number, jr::AbstractInfUnitRange{Int}) = view(P, x, jr)
-_getindex(::Type{<:Tuple{IND,Any}}, P::OrthogonalPolynomial, (x,jr)::Tuple{AbstractVector{IND},AbstractInfUnitRange{Int}}) where IND = view(P, x, jr)
+_getindex(::Type{<:Tuple{IND,Any}}, P::OrthogonalPolynomial,
+          (x,jr)::Tuple{AbstractVector{IND},Union{AbstractInfUnitRange{Int},Slice{<:AbstractInfUnitRange{Int}}}}) where IND =
+    view(P, x, jr)
 Base.unsafe_getindex(P::OrthogonalPolynomial{T}, x::Number, jr::AbstractInfUnitRange{Int}) where T = 
     BroadcastVector{T}(Base.unsafe_getindex, Ref(P), x, jr)
 

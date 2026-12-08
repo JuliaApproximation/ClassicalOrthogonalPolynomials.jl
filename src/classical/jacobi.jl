@@ -106,7 +106,30 @@ JacobiTransformPlan(c2l, ct) = JacobiTransformPlan{promote_type(eltype(c2l),elty
 size(P::JacobiTransformPlan, k...) = size(P.chebtransform, k...)
 
 *(P::JacobiTransformPlan, x::AbstractArray) = P.cheb2jac*(P.chebtransform*x)
-\(P::JacobiTransformPlan, x::AbstractArray) = P.chebtransform\(P.cheb2jac\x)
+# the inverse of cheb2jac acts in-place so we apply it to a copy
+\(P::JacobiTransformPlan{T}, x::AbstractArray) where T = P.chebtransform\(P.cheb2jac\Array{promote_type(T,eltype(x))}(x))
+
+# inverse of JacobiTransformPlan: converts to Chebyshev coefficients then applies an inverse Chebyshev transform
+struct JacobiITransformPlan{T, JAC2CHEB, IDCT} <: Plan{T}
+    jac2cheb::JAC2CHEB
+    ichebtransform::IDCT
+end
+
+JacobiITransformPlan(j2c, ict) = JacobiITransformPlan{promote_type(eltype(j2c),eltype(ict)),typeof(j2c),typeof(ict)}(j2c, ict)
+size(P::JacobiITransformPlan, k...) = size(P.ichebtransform, k...)
+
+# jac2cheb acts in-place so we apply it to a copy
+*(P::JacobiITransformPlan{T}, x::AbstractArray) where T = P.ichebtransform*(P.jac2cheb*Array{promote_type(T,eltype(x))}(x))
+
+# plans an inverse transform for a basis P == Q*D, where D is diagonal, by multiplying by D and then
+# applying the inverse transform for Q
+function _diagonal_plan_itransform(Q, D::Diagonal, szs::NTuple{N,Int}, dims=ntuple(identity,Val(N))) where N
+    dimsz = tuple(getindex.(Ref(szs), dims)...) # get the sizes of transformed dimensions
+    M = MulPlan(map(dimsz) do n
+        Diagonal(convert(Vector, D.diag[1:n])) # convert avoids lazy arrays
+    end, dims)
+    ApplyPlan(Base.Fix1(*, plan_itransform(Q, szs, dims)), M)
+end
 
 
 include("legendre.jl")
@@ -286,6 +309,7 @@ plotgrid(P::AbstractJacobi{T}, n::Integer) where T = ChebyshevGrid{2,T}(max(10, 
 
 plan_transform(::AbstractJacobi{T}, szs::NTuple{N,Int}, dims...) where {T,N} = error("Override")
 plan_transform(P::Jacobi{T}, szs::NTuple{N,Int}, dims...) where {T,N} = JacobiTransformPlan(FastTransforms.plan_th_cheb2jac!(T, szs, P.a, P.b, dims...), plan_chebyshevtransform(T, szs, dims...))
+plan_itransform(P::Jacobi{T}, szs::NTuple{N,Int}, dims...) where {T,N} = JacobiITransformPlan(FastTransforms.plan_th_jac2cheb!(T, szs, P.a, P.b, dims...), plan_ichebyshevtransform(T, szs, dims...))
 
 grid(P::Normalized{T,<:AbstractJacobi{T}}, n::Integer) where T = grid(P.P, n)
 function plan_transform(Q::Normalized{T,<:AbstractJacobi{T}}, szs::NTuple{N,Int}, dims=ntuple(identity,Val(N))) where {T,N}
@@ -295,6 +319,8 @@ function plan_transform(Q::Normalized{T,<:AbstractJacobi{T}}, szs::NTuple{N,Int}
         Diagonal(convert(Vector, D.diag[1:n])) # convert avoids lazy arrays
     end, plan_transform(Q.P, szs, dims), dims)
 end
+
+plan_itransform(Q::Normalized{T,<:AbstractJacobi{T}}, szs::NTuple{N,Int}, dims...) where {T,N} = _diagonal_plan_itransform(Q.P, Q.P \ Q, szs, dims...)
 
 ldiv(P::Jacobi{V}, f::Inclusion{T}) where {T,V} = _op_ldiv(P, f)
 ldiv(P::Jacobi, f::AbstractAffineQuasiVector) = _op_ldiv(P, f)
@@ -336,10 +362,10 @@ grammatrix(A::HalfWeighted{ab,<:Any,<:AbstractJacobi}) where ab = legendre_gramm
 end
 
 # 2^{a + b + 1} {\Gamma(n+a+1) \Gamma(n+b+1) \over (2n+a+b+1) \Gamma(n+a+b+1) n!}.
-function weightedgrammatrix(P::Jacobi)
+function weightedgrammatrix(P::Jacobi{T}) where T
     a,b = P.a,P.b
     n = 0:∞
-    Diagonal(2^(a+b+1) .* (exp.(loggamma.(n .+ (a+1)) .+ loggamma.(n .+ (b+1)) .- loggamma.(n .+ (a+b+1)) .- loggamma.(n .+ 1)) ./ (2n .+ (a+b+1))))
+    Diagonal(exp.((a+b+1)*log(convert(T,2)) .+ loggamma.(n .+ (a+1)) .+ loggamma.(n .+ (b+1)) .- loggamma.(n .+ (a+b+1)) .- loggamma.(n .+ 1)) ./ (2n .+ (a+b+1)))
 end
 
 
@@ -379,6 +405,31 @@ function recurrencecoefficients(P::Jacobi)
     B = Vcat((a-b)/2, (a^2 - b^2) * (2ñ .+ (a + b+1)) ./ ((2*(ñ .+ 1)) .* (ñ .+ (a+b+1)) .* (2ñ .+ (a+b))))
     C = ((n .+ a) .* (n .+ b) .* (2n .+ (a+b+2))) ./ (ñ .* (n .+ (a +b+1)) .* (2n .+ (a+b)))
     (A,B,C)
+end
+
+# The diagonal α and the square of the off-diagonal β of the (symmetric) Jacobi matrix of Normalized(Jacobi(a,b))
+# for k ≥ 2, where all factors are positive as a, b > -1. k = 1 is special to avoid dividing by zero.
+_normalizedjacobiβ²(k, a, b) = (s = 2k+a+b; 4k*(k+a)*(k+b)*(k+a+b)/(s^2*(s-1)*(s+1)))
+_normalizedjacobiα(k, a, b) = (s = 2k+a+b; (b^2-a^2)/((s-2)*s))
+_normalizedjacobiβ₁²(a, b) = 4(a+1)*(b+1)/((a+b+2)^2*(a+b+3))
+
+_normalizedjacobiA(k, a, b) = inv(sqrt(_normalizedjacobiβ²(k, a, b)))
+_normalizedjacobiB(k, a, b) = -_normalizedjacobiα(k, a, b)/sqrt(_normalizedjacobiβ²(k, a, b))
+_normalizedjacobiC(k, a, b) = sqrt(_normalizedjacobiβ²(k-1, a, b)/_normalizedjacobiβ²(k, a, b)) # k ≥ 3
+
+# The recurrence coefficients of the orthonormal Jacobi polynomials are A[k] = 1/β[k], B[k] = -α[k]/β[k] and
+# C[k] = β[k-1]/β[k]. These closed forms are much faster to index than the generic ones derived lazily from
+# jacobimatrix(Jacobi(a,b)). The special entries are put in a Vcat to avoid branching when indexing. Note C is
+# a nested Vcat as a Vcat with three arguments allocates. Inlining means that in
+# recurrencecoefficients(Normalized(Jacobi(a,b))) the normalization constants, which are unused, are not allocated.
+@inline function recurrencecoefficients(Q::Normalized{T,<:Jacobi}) where T
+    a,b = convert(T, Q.P.a), convert(T, Q.P.b)
+    β₁² = _normalizedjacobiβ₁²(a, b)
+    β₁ = sqrt(β₁²)
+    A = Vcat(inv(β₁), _normalizedjacobiA.(2:∞, a, b))
+    B = Vcat((a-b)/((a+b+2)*β₁), _normalizedjacobiB.(2:∞, a, b))
+    C = Vcat(zero(T), sqrt(β₁²/_normalizedjacobiβ²(2, a, b)), _normalizedjacobiC.(3:∞, a, b))
+    A, B, C
 end
 
 

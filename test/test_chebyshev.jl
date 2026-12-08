@@ -45,6 +45,10 @@ import BandedMatrices: isbanded
 
             @testset "inf-range-indexing" begin
                 @test T[[begin,end],2:∞][:,2:5] == T[[-1,1],3:6]
+                A = T[[1.0],Base.Slice(Base.oneto(∞))]
+                @test A isa SubArray
+                @test axes(A) === axes(T[1:1,:])
+                @test A[:,1:5] == T[1:1,:][:,1:5]
             end
 
             @test copyto!(BandedMatrix{Float64}(undef,(2,5),(1,4)),view(T,[0.1,0.2],1:5)) == T[[0.1,0.2],1:5]
