@@ -1,5 +1,4 @@
-using ClassicalOrthogonalPolynomials, Plots, Test
-import ArrayLayouts: diagonal
+using ClassicalOrthogonalPolynomials, Plots, SpecialFunctions, Test
 
 ###
 # We can solve ODEs like the Airy equation
@@ -10,16 +9,28 @@ import ArrayLayouts: diagonal
 #
 # using the ultraspherical spectral method. 
 
-T = Chebyshev()
-C = Ultraspherical(2)
-x = axes(T,1)
-D = Derivative(x)
+T = Chebyshev() # solution basis
+C = Ultraspherical(2) # rhs basis
+x = axes(T,1) # function x on [-1..1]x
+B = T[[-1,1],:] # boundary condition operator
+D₂ = C \ diff(T,2) # 2nd derivative from T to C coefficients
+X = C \ (x .* T) # multiply T coefficients by x and return C
+A = [B; D₂-X] # the operator
 
-c = [T[[begin,end],:]; C \ ((D^2 - diagonal(x))*T)] \ [airyai(-1); airyai(1); zeros(∞)]
-u = T*c
+c = A \ [airyai(-1); airyai(1); zeros(∞)] # Chebyshev T coefficients of Airy Ai
+ai = T*c # Expansion of Airy Ai
 
-@test u[0.0] ≈ airyai(0.0)
-plot(u)
+@test ai[0.0] ≈ airyai(0.0)
+plot(ai)
+
+# we can do initial value conditions as well:
+
+IC = [T[0,:]'; diff(T)[0:0,:]]
+A = [IC; D₂-X]
+c = A \ [airyai(0); airyaiprime(0); zeros(∞)]
+ai = T*c # Expansion of Airy Ai
+@test ai[0.0] ≈ airyai(0.0)
+plot(ai)
 
 
 ##
@@ -27,15 +38,12 @@ plot(u)
 # ε*u'' - x*u' + u = 0, u(-1) = 1, u(1) = 2
 ##
 
-T = ChebyshevT()
-C = Ultraspherical(2)
-x = axes(T,1)
-D = Derivative(x)
-
 ε = 1/100
-A = [T[[begin,end],:]; C \ ((ε*D^2 - x .* D + I) * T)]
+
+xD₁ = C \( x .* diff(T)) # x * T coefficients expanded in C
+R = C\T # Map from T to C
+
+A = [B; ε*D₂ - xD₁ + R]
 c = A \ [1; 2; zeros(∞)]
 u = T*c
 plot(u)
-
-C \ (ε*D^2 - x .* D + I) 
