@@ -606,6 +606,14 @@ import BandedMatrices: isbanded
         @test MemoryLayout(diff(ChebyshevT()[:,1:5]) * randn(5)) isa ExpansionLayout
     end
 
+    @testset "row of diff" begin
+        D = diff(ChebyshevT())
+        @test D[0,:][1:10] == [0, 1, 0, -3, 0, 5, 0, -7, 0, 9]
+        @test D[0.1,:][1:10] ≈ D[0.1,1:10]
+        @test D[1,:][1:10] ≈ (0:9).^2
+        @test diff(ChebyshevT(), 2)[0.1,:][1:10] ≈ diff(ChebyshevT(), 2)[0.1,1:10]
+    end
+
     @testset "ChebyshevInterval constructior" begin
         @test chebyshevt(ChebyshevInterval()) ≡ ChebyshevT()
         @test chebyshevu(ChebyshevInterval()) ≡ ChebyshevU()

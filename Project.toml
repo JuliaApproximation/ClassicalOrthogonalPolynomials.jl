@@ -1,6 +1,6 @@
 name = "ClassicalOrthogonalPolynomials"
 uuid = "b30e2e7b-c4ee-47da-9d5f-2c5c27239acd"
-version = "0.15.33"
+version = "0.15.34"
 authors = ["Sheehan Olver <solver@mac.com>"]
 
 [deps]
@@ -33,7 +33,7 @@ MutableArithmetics = "d8a4904e-b15c-11e9-3269-09a3773c0cb0"
 ClassicalOrthogonalPolynomialsMutableArithmeticsExt = "MutableArithmetics"
 
 [compat]
-ArrayLayouts = "1.12.4"
+ArrayLayouts = "1.16.2"
 BandedMatrices = "1"
 BlockArrays = "1"
 BlockBandedMatrices = "0.13"
