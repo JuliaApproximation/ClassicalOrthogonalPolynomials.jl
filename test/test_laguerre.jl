@@ -18,6 +18,25 @@ import ClassicalOrthogonalPolynomials: orthogonalityweight
         x = 0.1
         @test laguerrel.(0:3, 0, x) ≈ laguerrel.(0:3, x) ≈ [1, 1-x, (2 - 4x + x^2)/2, (6 - 18x + 9x^2 - x^3)/6]
         @test laguerrel.(0:3, 1/2, x) ≈ [1, 3/2 - x, (15 - 20x + 4x^2)/8, (105 - 210x + 84x^2 - 8x^3)/48]
+
+        for T in (Float32, Float64, BigFloat)
+            α, z = T(2//5), Complex{T}(5, 4)
+            value = laguerrel(3, α, z)
+            @test value isa Complex{T}
+            @test value ≈ Complex{T}(5989//375, 926//75)
+            @test laguerrel(3, α, real(z)) ≈ T(1189//375)
+            ordinary = laguerrel(3, z)
+            @test ordinary isa Complex{T}
+            @test ordinary ≈ Complex{T}(56//3, 26//3)
+        end
+
+        for (α, z, T) in ((0.5 + 2.0^-30, ComplexF32(2, 1), Float64),
+                          (0.5f0, Complex{BigFloat}(2 + big(2.0)^-60, 1), BigFloat))
+            value = laguerrel(2, α, z)
+            expected = (z^2 - 2(α + 2)*z + (α + 1)*(α + 2))/2
+            @test value isa Complex{T}
+            @test value ≈ expected rtol=8eps(T)
+        end
     end
 
     @testset "Normalization Constant" begin

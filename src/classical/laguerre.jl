@@ -47,6 +47,11 @@ respec to `x^α * exp(-x)`, at `z`.
 """
 laguerrel(n::Integer, α, z::Number) = Base.unsafe_getindex(Laguerre{polynomialtype(typeof(α), typeof(z))}(α), z, n+1)
 
+function laguerrel(n::Integer, α::Real, z::Complex{T}) where T
+    L = Laguerre{polynomialtype(typeof(α), T)}(α)
+    Base.unsafe_getindex(L, z, n+1)
+end
+
 """
      laguerrel(n, z)
 
