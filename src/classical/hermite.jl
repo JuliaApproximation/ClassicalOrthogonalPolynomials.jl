@@ -43,10 +43,13 @@ axes(::Hermite{T}) where T = (Inclusion{T}(ℝ), oneto(∞))
 """
      hermiteh(n, z)
 
-computes the `n`-th Hermite polynomial, orthogonal with 
-respec to `exp(-x^2)`, at `z`.
+computes the Hermite polynomial of nonnegative degree `n` at `z`,
+orthogonal with respect to `exp(-x^2)`.
 """
-hermiteh(n::Integer, z) = Base.unsafe_getindex(Hermite{polynomialtype(typeof(z))}(), z, n+1)
+function hermiteh(n::Integer, z)
+    n < 0 && throw(DomainError(n, "the Hermite polynomial degree must be nonnegative"))
+    return Base.unsafe_getindex(Hermite{polynomialtype(typeof(z))}(), z, n+1)
+end
 
 broadcasted(::LazyQuasiArrayStyle{2}, ::typeof(*), ::HermiteWeight{T}, ::Hermite{V}) where {T,V} = Weighted(Hermite{promote_type(T,V)}())
 
